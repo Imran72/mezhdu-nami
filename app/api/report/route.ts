@@ -1,5 +1,4 @@
 import { validId } from "../../../lib/participant-auth";
-import { confirmPayment } from "../../../lib/payment";
 import {NextRequest,NextResponse} from 'next/server';import { admin } from '../../../lib/supabase';import { score } from '../../../lib/scoring';import OpenAI from 'openai';
 export async function GET(req: NextRequest) {
     const params = new URL(req.url).searchParams;
@@ -14,11 +13,6 @@ export async function GET(req: NextRequest) {
         if (coupleError || !couple) return NextResponse.json({error: "couple_not_found"}, {status: 404});
         if (answersError) return NextResponse.json({error: "answers_unavailable"}, {status: 503});
         if (!couple.partner_a_completed || !couple.partner_b_completed) return NextResponse.json({waiting: true, couple});
-        if (params.get("full") === "1" && !couple.paid) {
-            const paymentId = req.cookies.get(`payment_${id}`)?.value;
-            if (paymentId && await confirmPayment(paymentId, id)) couple.paid = true;
-            if (!couple.paid) return NextResponse.json({error: paymentId ? "payment_pending" : "payment_required"}, {status: 402});
-        }
         return NextResponse.json({couple, ...score(answers || [])});
     } catch {
         return NextResponse.json({error: "report_unavailable"}, {status: 503});

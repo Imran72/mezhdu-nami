@@ -92,17 +92,11 @@ export default function ReportPage() {
     const [error, setError] =
         useState("");
 
-    const [paymentPending, setPaymentPending] = useState(false);
-    const [attempt, setAttempt] = useState(0);
-
     useEffect(() => {
         let cancelled =
             false;
 
-        let retryTimer: ReturnType<typeof setTimeout> | undefined;
-        let attempts = 0;
         async function load() {
-            retryTimer = undefined;
             try {
                 const response =
                     await fetch(
@@ -115,18 +109,6 @@ export default function ReportPage() {
                         }
                     );
 
-                if (response.status === 402) {
-                    const reason = await response.json();
-                    if (cancelled) return;
-                    if (reason.error === "payment_pending") {
-                        setPaymentPending(true);
-                        if (attempts++ < 10) retryTimer = setTimeout(load, 3000);
-                        return;
-                    }
-                    setPaymentPending(false);
-                    setError("Полный разбор открывается после оплаты.");
-                    return;
-                }
                 if (!response.ok) {
                     throw new Error(
                         "Не удалось загрузить полный разбор"
@@ -150,21 +132,17 @@ export default function ReportPage() {
                     return;
                 }
 
-                setPaymentPending(false);
                 setData(result);
             } catch (err) {
                 console.error(err);
 
                 if (!cancelled) {
-                    setPaymentPending(false);
                     setError(
                         "Не получилось загрузить разбор."
                     );
                 }
             } finally {
-                if (!cancelled && !retryTimer) {
-                    setLoading(false);
-                }
+                if (!cancelled) setLoading(false);
             }
         }
 
@@ -172,12 +150,10 @@ export default function ReportPage() {
 
         return () => {
             cancelled = true;
-            clearTimeout(retryTimer);
         };
     }, [
         coupleId,
         router,
-        attempt,
     ]);
 
     const categories =
@@ -438,21 +414,6 @@ export default function ReportPage() {
             ?.partner_b_name ||
         "Второй";
 
-    if (paymentPending) {
-        return (
-            <main className="story story-report">
-                <StoryHeader coral />
-                <span className="story-payment-status" aria-hidden="true">◷</span>
-                <StoryHeading scene="pending" />
-                <p className="story-lead" role="status">Это может занять несколько секунд</p>
-                <StoryArt scene="pending" />
-                <button type="button" className="story-button" onClick={() => setAttempt(value => value + 1)}>
-                    Проверить снова
-                </button>
-                <Link className="story-utility-link" href={`/result/${coupleId}`}>Вернуться к результату</Link>
-            </main>
-        );
-    }
     if (loading && !data && !error) return <StoryState>Готовим ваш разбор…</StoryState>;
     if (error || !data) {
         return (
